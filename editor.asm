@@ -18,11 +18,20 @@ _start:
     xor rsi, rsi
     mov rdx, 2
     syscall
-    
-    push rax ; Save the file size first
+
+    test rax, rax
+    jz error ; Skip allocation if the file is empty
+
+    mov rsi, rax ; Save the file size in rsi to prepare for the mmap
 
     ; TODO: ALLOCATE THE FILE SIZE AND PUT THE FILE IN A BUFFER THAT WILL CHANGE DISK
-
+    mov rax, 9 ; mmap
+    xor rdi, rdi ; Let the kernel decide the address
+    mov rdx, 3 ; Let us read and write to it
+    mov r10, 2 ; Let it write to disk
+    xor r9, r9 ; Offset is nothing, r8 already has the fd
+    syscall
+    
     jmp done
 
 error:
