@@ -3,7 +3,7 @@ default rel
 section  .text
 
 _start:
-    mov rax, 2
+    mov rax, 2 ; Open it to a file descriptor
     lea rdi, [filename]
     mov rsi, 2 ; Set the flags to readwrite, no need to create it or anything
     syscall
@@ -13,21 +13,7 @@ _start:
     test rax, rax
     js error ; Error out if there was an error opening the file (if the return value of `open` is < 0)
 
-    xor rax, rax
-    mov rdi, r8 ; Put the file descriptor back into RDI in order to read
-    lea rsi, [file]
-    mov rdx, 64 ; We expect it to be up to 64 in size
-    syscall
-
-    push rax ; Push the length of the file
-
-    mov rax, 1
-    mov rdi, 1
-    lea rsi, [file]
-    pop rdx ; Pop it back into rdx
-    syscall
-
-    mov rax, 8
+    mov rax, 8 ; lseek
     mov rdi, r8 ; Put the file descriptor in here too, this is to get the file size
     xor rsi, rsi
     mov rdx, 2
@@ -35,12 +21,7 @@ _start:
     
     push rax ; Save the file size first
 
-    mov rax, 8
-    xor rsi, rsi ; No need to set rdi because it's already there
-    xor rdx, rdx
-    syscall ; Reset the cursor so we can read through the file normally
-
-    ; TODO: MALLOC THE FILE SIZE AND PUT IT IN A BUFFER
+    ; TODO: ALLOCATE THE FILE SIZE AND PUT THE FILE IN A BUFFER THAT WILL CHANGE DISK
 
     jmp done
 
