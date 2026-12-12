@@ -5,6 +5,8 @@ section  .text
 ; GLOBAL VARIABLES:
 ; File size: r13
 ; Pointer to allocated memory: r12
+; Current output buffer offset: r15
+; Current file offset: r14
 
 _start:
     mov rax, 2 ; Open it to a file descriptor
@@ -45,51 +47,94 @@ _start:
     mov dil, byte [r12]
     call convert_byte_to_hex
 
-    mov rax, 1 ; Write (to the console)
-    mov rdi, 1
-    lea rsi, [current_byte] ; Print out the current byte
-    mov rdx, 3
-    syscall
-    
-    jmp done
+    xor r14, r14 ; Ensure both offsets are zero before continuing
+    xor r15, r15
 
-error:
-    mov rdi, 1
-    jmp exit
-done:
-    xor rdi, rdi
-exit:
-    mov rax, 60
-    syscall
+    print_loop:
+        cmp r14, r13 ; Compare the file offset with the filesize
+        jae finish ; Finish if it's greater than or equal to
 
-convert_byte_to_hex:
-    mov r10, rdi
-    mov r11, rdi
+        movzx rdi, byte [r12 + r14] ; Move the offset + file pointer into rdi, zero extended
 
-    shr r10, 4 ; High nibble
-    and r11, 0x0F ; Low nibble
+        call convert_byte_to_hex ; Convert it
+        call add_to_buffer ; Add it to the buffer
 
-    mov al, [hex_characters + r10]
-    mov [current_byte], al
+        inc r14 ; Increase the offset
 
-    mov al, [hex_characters + r11]
-    mov [current_byte + 1], al
+        cmp r15, 48 ; Loop for the buffer size
+        jne print_loop
 
-    ret
+        call flush_buffer ; Flush the buffer after the offset reaches the buffer's limit
+        jmp print_loop
 
-add_to_buffer:
-    ; TODO: add
+    finish:
+        call flush_buffer ; Flush the buffer once before exiting
+        jmp done
 
+    error:
+        mov rdi, 1
+        jmp exit
+    done:
+        xor rdi, rdi
+    exit:
+        mov rax, 60
+        syscall
+
+    convert_byte_to_hex:
+        mov r10, rdi
+        mov r11, rdi
+
+        shr r10, 4 ; High nibble
+        and r11, 0x0F ; Low nibble
+
+        mov al, [hex_characters + r10]
+        mov [current_byte], al
+
+        mov al, [hex_characters + r11]
+        mov [current_byte + 1], al
+
+        ret
+
+    add_to_buffer:
+        lea rsi, [output_buffer] ; Get the address of the output buffer
+        add rsi, r15 ; Add the offset
+
+        mov ax, [current_byte] ; Put the current byte in ax and then the output buffer
+        mov [rsi], ax
+
+        mov al, [current_byte + 2] ; Same with the next
+        mov [rsi + 2], al
+
+        add r15, 3 ; Increment the offset
+        ret
+
+    flush_buffer:
+        mov byte [output_buffer + 47], `\n` ; Replace the last space with a newline so it looks cleaner
+
+        test r15, r15 ; If the offset is zero, return immediately
+        jz .return
+
+        mov rax, 1
+        mov rdi, 1
+        lea rsi, [output_buffer]
+        mov rdx, r15
+        syscall ; If not, print it to the terminal
+
+        xor r15, r15 ; Then reset the offset
+
+        .return: ; And fall through to return
+            ret
 
 section .rodata
 filename:
-    db "hello.txt", 0
+    db "editor.o", 0
 
 hex_characters:
     db "0123456789ABCDEF"
 
 section .bss
-    resb 64
+output_buffer:
+    resb 48
 
 section .data
 current_byte:
