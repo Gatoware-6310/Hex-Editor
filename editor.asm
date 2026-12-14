@@ -1,6 +1,6 @@
-global   _start
+global _start
 default rel
-section  .text
+section .text
 
 ; GLOBAL VARIABLES:
 ; File size: r13
@@ -9,8 +9,23 @@ section  .text
 ; Current file offset: r14
 
 _start:
+    cmp qword [rsp], 2 ; If we don't have exactly one argument, error out. Otherwise, continue as usual
+    jne .exit
+    jmp .continue
+
+    .exit:
+        mov rax, 1
+        mov rdi, 1
+        lea rsi, [error_invalid_arguments] ; Print the error message
+        mov rdx, 41
+        syscall
+
+        jmp error ; Then error out
+
+    .continue: ; continue execution as normal
+
     mov rax, 2 ; Open it to a file descriptor
-    lea rdi, [filename]
+    mov rdi, [rsp + 16]
     mov rsi, 2 ; Set the flags to readwrite, no need to create it or anything
     syscall
 
@@ -109,7 +124,8 @@ _start:
         ret
 
     flush_buffer:
-        mov byte [output_buffer + 47], `\n` ; Replace the last space with a newline so it looks cleaner
+        lea rsi, [output_buffer]
+        mov byte [rsi + r15 - 1], 10 ; Replace the last space with a newline so it looks cleaner
 
         test r15, r15 ; If the offset is zero, return immediately
         jz .return
@@ -126,11 +142,11 @@ _start:
             ret
 
 section .rodata
-filename:
-    db "editor.o", 0
-
 hex_characters:
     db "0123456789ABCDEF"
+
+error_invalid_arguments:
+    db "This command takes exactly one argument!", 10
 
 section .bss
 output_buffer:
